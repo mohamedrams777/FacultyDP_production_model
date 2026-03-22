@@ -15,6 +15,7 @@ const Achievement = require('../models/Achievement');
 const Internship = require('../models/Internship');
 const UpcomingEvent = require('../models/UpcomingEvent');
 const SystemSettings = require('../models/SystemSettings');
+const IndustryCollaboration = require('../models/IndustryCollaboration');
 const User = require('../models/User');
 
 // Middleware to conditionally auto-approve activities
@@ -1523,4 +1524,279 @@ router.delete('/upcoming-events/:id', getFacultyId, async (req, res) => {
   }
 });
 
+
+// ========== Industry Collaboration Routes ==========
+
+// Helper: validate award period (Jun 2025 – May 2026)
+const isInAwardPeriod = (dateStr) => {
+  const d = new Date(dateStr);
+  const start = new Date('2025-06-01');
+  const end = new Date('2026-05-31T23:59:59');
+  return d >= start && d <= end;
+};
+
+router.get('/industry-collaboration', getFacultyId, async (req, res) => {
+  try {
+    const records = await IndustryCollaboration.find({ facultyId: req.facultyId })
+      .sort({ date: -1, createdAt: -1 });
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/industry-collaboration', getFacultyId, upload.fields([
+  { name: 'proofDocument', maxCount: 1 },
+  { name: 'writeupDocument', maxCount: 1 },
+]), async (req, res) => {
+  try {
+    const { category, date, departmentGroup, details, points, subType, amount, duration, industryName, categoryMetadata } = req.body;
+
+    // Mandatory proof
+    if (!req.files?.proofDocument) {
+      return res.status(400).json({ error: 'Proof document is mandatory.' });
+    }
+
+    // For industrial visits & student-project-guidance, writeup is mandatory
+    if (['industrial-visits', 'student-project-guidance'].includes(category) && !req.files?.writeupDocument) {
+      if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(400).json({ error: 'One-page write-up document is mandatory for this category.' });
+    }
+
+    // Date must be in Jun 2025 – May 2026
+    if (!date || !isInAwardPeriod(date)) {
+      if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(400).json({ error: 'Date must be within the award period: June 2025 – May 2026.' });
+    }
+
+    const recordData = {
+      facultyId: req.facultyId,
+      category,
+      subType: subType || '',
+      departmentGroup,
+      points: parseFloat(points) || 0,
+      details,
+      date: new Date(date),
+      awardPeriod: '2025-2026',
+      proofDocument: `/uploads/certificates/${req.files.proofDocument[0].filename}`,
+    };
+
+    if (amount) recordData.amount = parseFloat(amount);
+    if (duration) recordData.duration = duration;
+    if (industryName) recordData.industryName = industryName;
+    if (categoryMetadata) {
+      try { recordData.categoryMetadata = JSON.parse(categoryMetadata); } catch { recordData.categoryMetadata = {}; }
+    }
+    if (req.files?.writeupDocument) {
+      recordData.writeupDocument = `/uploads/certificates/${req.files.writeupDocument[0].filename}`;
+    }
+
+    const record = new IndustryCollaboration(recordData);
+    await record.save();
+    res.status(201).json(record);
+  } catch (error) {
+    if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/industry-collaboration/:id', getFacultyId, upload.fields([
+  { name: 'proofDocument', maxCount: 1 },
+  { name: 'writeupDocument', maxCount: 1 },
+]), async (req, res) => {
+  try {
+    const oldRecord = await IndustryCollaboration.findOne({ _id: req.params.id, facultyId: req.facultyId });
+    if (!oldRecord) {
+      if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(404).json({ error: 'Record not found' });
+    }
+
+    if (oldRecord.status !== 'pending') {
+      if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(400).json({ error: 'Only pending records can be edited.' });
+    }
+
+    const { date } = req.body;
+    if (date && !isInAwardPeriod(date)) {
+      if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(400).json({ error: 'Date must be within the award period: June 2025 – May 2026.' });
+    }
+
+    const updateData = { ...req.body, updatedAt: Date.now() };
+    if (date) updateData.date = new Date(date);
+    if (req.body.points) updateData.points = parseFloat(req.body.points);
+    if (req.body.amount) updateData.amount = parseFloat(req.body.amount);
+    if (req.body.categoryMetadata) {
+      try { updateData.categoryMetadata = JSON.parse(req.body.categoryMetadata); } catch { delete updateData.categoryMetadata; }
+    }
+
+    if (req.files?.proofDocument) {
+      updateData.proofDocument = `/uploads/certificates/${req.files.proofDocument[0].filename}`;
+      if (oldRecord.proofDocument) {
+        const p = path.join(__dirname, '..', oldRecord.proofDocument);
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      }
+    }
+    if (req.files?.writeupDocument) {
+      updateData.writeupDocument = `/uploads/certificates/${req.files.writeupDocument[0].filename}`;
+      if (oldRecord.writeupDocument) {
+        const p = path.join(__dirname, '..', oldRecord.writeupDocument);
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      }
+    }
+
+    const record = await IndustryCollaboration.findOneAndUpdate(
+      { _id: req.params.id, facultyId: req.facultyId },
+      updateData,
+      { new: true }
+    );
+    res.json(record);
+  } catch (error) {
+    if (req.files) Object.values(req.files).flat().forEach(f => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/industry-collaboration/:id', getFacultyId, async (req, res) => {
+  try {
+    const record = await IndustryCollaboration.findOneAndDelete({ _id: req.params.id, facultyId: req.facultyId });
+    if (!record) return res.status(404).json({ error: 'Record not found' });
+    ['proofDocument', 'writeupDocument'].forEach(field => {
+      if (record[field]) {
+        const p = path.join(__dirname, '..', record[field]);
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      }
+    });
+    res.json({ message: 'Record deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ========== Industry Collaboration Routes ==========
+router.get('/industry-collaboration', getFacultyId, async (req, res) => {
+  try {
+    const records = await IndustryCollaboration.find({ facultyId: req.facultyId }).sort({ date: -1, createdAt: -1 });
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+const icUpload = multer({
+  storage: storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: fileFilter,
+}).fields([
+  { name: 'proofDocument', maxCount: 1 },
+  { name: 'writeupDocument', maxCount: 1 },
+]);
+
+router.post('/industry-collaboration', getFacultyId, icUpload, async (req, res) => {
+  try {
+    const files = req.files || {};
+    if (!files.proofDocument) {
+      return res.status(400).json({ error: 'Proof document is mandatory. Please upload a file.' });
+    }
+    const { category, departmentGroup, date } = req.body;
+    if (!category || !departmentGroup || !date) {
+      if (files.proofDocument) fs.unlinkSync(files.proofDocument[0].path);
+      if (files.writeupDocument) fs.unlinkSync(files.writeupDocument[0].path);
+      return res.status(400).json({ error: 'Category, department group, and date are required.' });
+    }
+    // Validate date period
+    const d = new Date(date);
+    const start = new Date('2025-06-01');
+    const end = new Date('2026-05-31T23:59:59');
+    if (d < start || d > end) {
+      if (files.proofDocument) fs.unlinkSync(files.proofDocument[0].path);
+      if (files.writeupDocument) fs.unlinkSync(files.writeupDocument[0].path);
+      return res.status(400).json({ error: 'Date must be within June 2025 – May 2026.' });
+    }
+    let categoryMetadata = {};
+    try { categoryMetadata = JSON.parse(req.body.categoryMetadata || '{}'); } catch (e) { }
+    const recordData = {
+      ...req.body,
+      facultyId: req.facultyId,
+      date: d,
+      categoryMetadata,
+      proofDocument: `/uploads/certificates/${files.proofDocument[0].filename}`,
+    };
+    if (files.writeupDocument) {
+      recordData.writeupDocument = `/uploads/certificates/${files.writeupDocument[0].filename}`;
+    }
+    const record = new IndustryCollaboration(recordData);
+    await record.save();
+    res.status(201).json(record);
+  } catch (error) {
+    const files = req.files || {};
+    if (files.proofDocument) { try { fs.unlinkSync(files.proofDocument[0].path); } catch (e) { } }
+    if (files.writeupDocument) { try { fs.unlinkSync(files.writeupDocument[0].path); } catch (e) { } }
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/industry-collaboration/:id', getFacultyId, icUpload, async (req, res) => {
+  try {
+    const oldRecord = await IndustryCollaboration.findOne({ _id: req.params.id, facultyId: req.facultyId });
+    if (!oldRecord) {
+      const files = req.files || {};
+      if (files.proofDocument) fs.unlinkSync(files.proofDocument[0].path);
+      if (files.writeupDocument) fs.unlinkSync(files.writeupDocument[0].path);
+      return res.status(404).json({ error: 'Record not found' });
+    }
+    const files = req.files || {};
+    let categoryMetadata = oldRecord.categoryMetadata || {};
+    try { categoryMetadata = JSON.parse(req.body.categoryMetadata || '{}'); } catch (e) { }
+    const updateData = { ...req.body, categoryMetadata, updatedAt: Date.now() };
+    if (files.proofDocument) {
+      updateData.proofDocument = `/uploads/certificates/${files.proofDocument[0].filename}`;
+      if (oldRecord.proofDocument) {
+        const oldPath = path.join(__dirname, '..', oldRecord.proofDocument);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      }
+    } else if (!oldRecord.proofDocument) {
+      return res.status(400).json({ error: 'Proof document is mandatory.' });
+    }
+    if (files.writeupDocument) {
+      updateData.writeupDocument = `/uploads/certificates/${files.writeupDocument[0].filename}`;
+      if (oldRecord.writeupDocument) {
+        const oldPath = path.join(__dirname, '..', oldRecord.writeupDocument);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      }
+    }
+    const record = await IndustryCollaboration.findOneAndUpdate(
+      { _id: req.params.id, facultyId: req.facultyId },
+      updateData,
+      { new: true }
+    );
+    res.json(record);
+  } catch (error) {
+    const files = req.files || {};
+    if (files.proofDocument) { try { fs.unlinkSync(files.proofDocument[0].path); } catch (e) { } }
+    if (files.writeupDocument) { try { fs.unlinkSync(files.writeupDocument[0].path); } catch (e) { } }
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/industry-collaboration/:id', getFacultyId, async (req, res) => {
+  try {
+    const record = await IndustryCollaboration.findOneAndDelete({ _id: req.params.id, facultyId: req.facultyId });
+    if (!record) return res.status(404).json({ error: 'Record not found' });
+    if (record.proofDocument) {
+      const p = path.join(__dirname, '..', record.proofDocument);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+    if (record.writeupDocument) {
+      const p = path.join(__dirname, '..', record.writeupDocument);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+    res.json({ message: 'Record deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
+
+

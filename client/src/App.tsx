@@ -43,6 +43,8 @@ const AdminAchievements = lazy(() => import("./pages/AdminAchievements"));
 const AdminInternships = lazy(() => import("./pages/AdminInternships"));
 const AuditReports = lazy(() => import("./pages/AuditReports"));
 const FacultyFiltration = lazy(() => import("./pages/FacultyFiltration"));
+const FacultyIndustryCollaboration = lazy(() => import("./pages/FacultyIndustryCollaboration"));
+const AdminIndustryCollaboration = lazy(() => import("./pages/AdminIndustryCollaboration"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -153,6 +155,14 @@ const App = () => (
                   element={
                     <ProtectedRoute allowedRoles={['faculty']}>
                       <FacultyAchievements />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/faculty/industry-collaboration"
+                  element={
+                    <ProtectedRoute allowedRoles={['faculty']}>
+                      <FacultyIndustryCollaboration />
                     </ProtectedRoute>
                   }
                 />
@@ -273,6 +283,14 @@ const App = () => (
                   element={
                     <ProtectedRoute allowedRoles={['admin']}>
                       <AdminInternships />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/industry-collaboration"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <AdminIndustryCollaboration />
                     </ProtectedRoute>
                   }
                 />

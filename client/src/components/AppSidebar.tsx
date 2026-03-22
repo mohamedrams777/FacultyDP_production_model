@@ -16,6 +16,7 @@ import {
   Trophy,
   Briefcase,
   FileCheck,
+  Handshake,
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
@@ -62,6 +63,7 @@ export const AppSidebar = () => {
     { title: 'Seminars', url: '/faculty/seminars', icon: GraduationCap },
     { title: 'Reimbursements', url: '/faculty/reimbursements', icon: DollarSign },
     { title: 'Achievements', url: '/faculty/achievements', icon: Trophy },
+    { title: 'Industry Collaboration Awards', url: '/faculty/industry-collaboration', icon: Handshake },
     { title: 'Internships', url: '/faculty/internships', icon: Briefcase },
     { title: 'Upcoming Events', url: '/faculty/events', icon: Calendar },
     { title: 'Notifications', url: '/faculty/notifications', icon: Bell },
@@ -90,6 +92,7 @@ export const AppSidebar = () => {
     },
     { title: 'Reimbursements', url: '/admin/reimbursements', icon: DollarSign },
     { title: 'Achievements', url: '/admin/achievements', icon: Trophy },
+    { title: 'Industry Collaboration Awards', url: '/admin/industry-collaboration', icon: Handshake },
     { title: 'Internships', url: '/admin/internships', icon: Briefcase },
     { title: 'Audit & Reports', url: '/admin/audit', icon: FileCheck },
     { title: 'Notifications', url: '/admin/notifications', icon: Bell },

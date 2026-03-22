@@ -148,6 +148,7 @@ FacultyFDP/
 - Adjunct Faculty
 - **FDP Reimbursements** ⭐
 - **Achievements** ⭐
+- **Industry Collaboration Awards** ⭐
 - **Internship Activities** ⭐
 - **Audit & Reports** ⭐
 
@@ -160,6 +161,7 @@ The Audit & Reports section allows:
 - PDF export with formatted tables
 - Excel export with multiple sheets
 - Statistics dashboard
+- **Industry Collaboration Leaderboard** (Admin)
 
 ## 🛠️ Tech Stack
 
@@ -215,6 +217,7 @@ The Audit & Reports section allows:
 - ✅ Certificate uploads (PDF, JPG, PNG - 10MB max)
 - ✅ FDP Reimbursement module
 - ✅ Achievements section
+- ✅ Industry Collaboration Awards with Leaderboard
 - ✅ Internship activities
 - ✅ Unified audit/reporting with PDF/Excel
 - ✅ Cloud MongoDB support (Atlas)

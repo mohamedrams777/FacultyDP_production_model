@@ -801,7 +801,45 @@ export const facultyAPI = {
       method: 'DELETE',
     });
   },
+
+  // Industry Collaboration
+  getIndustryCollaboration: async () => {
+    return apiRequest<any[]>('/faculty/industry-collaboration');
+  },
+
+  createIndustryCollaboration: async (formData: FormData) => {
+    const userId = localStorage.getItem('user-id');
+    const url = `${API_BASE_URL}/faculty/industry-collaboration`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'user-id': userId || '' },
+      body: formData,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Request failed');
+    return result;
+  },
+
+  updateIndustryCollaboration: async (id: string, formData: FormData) => {
+    const userId = localStorage.getItem('user-id');
+    const url = `${API_BASE_URL}/faculty/industry-collaboration/${id}`;
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: { 'user-id': userId || '' },
+      body: formData,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Request failed');
+    return result;
+  },
+
+  deleteIndustryCollaboration: async (id: string) => {
+    return apiRequest<{ message: string }>(`/faculty/industry-collaboration/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };
+
 
 // ========== Admin API ==========
 export const adminAPI = {
@@ -1025,7 +1063,28 @@ export const adminAPI = {
       body: JSON.stringify({ status }),
     });
   },
+
+  // Industry Collaboration
+  getIndustryCollaborations: async () => {
+    return apiRequest<any[]>('/admin/industry-collaboration');
+  },
+
+  verifyIndustryCollaboration: async (id: string, status: 'verified' | 'rejected') => {
+    return apiRequest<any>(`/admin/industry-collaboration/${id}/verify`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  getICLeaderboard: async () => {
+    return apiRequest<Record<string, any[]>>('/admin/industry-collaboration/leaderboard');
+  },
+
+  getAchievementLeaderboard: async () => {
+    return apiRequest<Record<string, any[]>>('/admin/achievements/leaderboard');
+  },
 };
+
 
 // ========== HOD API ==========
 export const hodAPI = {

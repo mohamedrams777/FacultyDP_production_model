@@ -13,6 +13,7 @@ const FDPReimbursement = require('../models/FDPReimbursement');
 const Achievement = require('../models/Achievement');
 const Internship = require('../models/Internship');
 const SystemSettings = require('../models/SystemSettings');
+const IndustryCollaboration = require('../models/IndustryCollaboration');
 
 // Middleware to check admin role
 const checkAdmin = async (req, res, next) => {
@@ -727,4 +728,154 @@ router.put('/users/:id/status', checkAdmin, async (req, res) => {
   }
 });
 
+
+// ========== Industry Collaboration Management ==========
+router.get('/industry-collaboration', checkAdmin, async (req, res) => {
+  try {
+    const records = await IndustryCollaboration.find()
+      .populate('facultyId', 'name email department')
+      .populate('verifiedBy', 'name')
+      .sort({ date: -1, createdAt: -1 });
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/industry-collaboration/:id/verify', checkAdmin, async (req, res) => {
+  try {
+    const userId = req.headers['user-id'];
+    const { status } = req.body;
+    if (!['pending', 'verified', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    const record = await IndustryCollaboration.findByIdAndUpdate(
+      req.params.id,
+      { status, verifiedBy: userId, verifiedDate: Date.now(), updatedAt: Date.now() },
+      { new: true }
+    ).populate('facultyId', 'name email');
+    if (!record) return res.status(404).json({ error: 'Record not found' });
+    await Notification.create({
+      recipientId: record.facultyId._id,
+      sender: 'Admin',
+      message: `Your industry collaboration record has been ${status}`,
+      type: status === 'verified' ? 'success' : 'info',
+    });
+    res.json(record);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/industry-collaboration/leaderboard', checkAdmin, async (req, res) => {
+  try {
+    const leaderboard = await IndustryCollaboration.aggregate([
+      { $match: { status: 'verified' } },
+      {
+        $group: {
+          _id: { facultyId: '$facultyId', departmentGroup: '$departmentGroup' },
+          totalPoints: { $sum: '$points' },
+        },
+      },
+      { $sort: { '_id.departmentGroup': 1, totalPoints: -1 } },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id.facultyId',
+          foreignField: '_id',
+          as: 'faculty',
+        },
+      },
+      { $unwind: '$faculty' },
+      {
+        $project: {
+          _id: 0,
+          facultyId: '$_id.facultyId',
+          departmentGroup: '$_id.departmentGroup',
+          totalPoints: 1,
+          facultyName: '$faculty.name',
+          department: '$faculty.department',
+        },
+      },
+    ]);
+
+    // Group by departmentGroup, take top faculty per group
+    const grouped = {};
+    for (const row of leaderboard) {
+      if (!grouped[row.departmentGroup]) grouped[row.departmentGroup] = [];
+      grouped[row.departmentGroup].push(row);
+    }
+    res.json(grouped);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/achievements/leaderboard', checkAdmin, async (req, res) => {
+  try {
+    const leaderboard = await Achievement.aggregate([
+      { $match: { status: 'verified' } },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'facultyId',
+          foreignField: '_id',
+          as: 'faculty',
+        },
+      },
+      { $unwind: '$faculty' },
+      {
+        $project: {
+          facultyId: 1,
+          points: 1,
+          facultyName: '$faculty.name',
+          department: '$faculty.department',
+          departmentGroup: {
+            $switch: {
+              branches: [
+                { case: { $in: ['$faculty.department', ['Civil Engineering', 'Mechanical Engineering', 'Mechatronics Engineering', 'Civil', 'Mechanical', 'Mechatronics']] }, then: 'Civil+Mech+Mechatronics' },
+                { case: { $in: ['$faculty.department', ['Electrical and Electronics Engineering', 'Electronics and Communication Engineering', 'EEE', 'ECE']] }, then: 'EEE+ECE' },
+                { case: { $in: ['$faculty.department', ['Computer Science and Engineering', 'Information Technology', 'Computer Science and Business Systems', 'Computer Applications', 'Mathematics and Computer Science', 'CSE', 'IT', 'CSBS', 'CA', 'AMCS']] }, then: 'CSE+IT+CSBS+CA+AMCS' },
+                { case: { $in: ['$faculty.department', ['Science & Humanities', 'S&H', 'Chemistry', 'Physics', 'Mathematics', 'English']] }, then: 'Science+Humanities' },
+                { case: { $in: ['$faculty.department', ['Architecture', 'B.Arch']] }, then: 'Architecture' },
+              ],
+              default: 'Other',
+            },
+          },
+        },
+      },
+      {
+        $group: {
+          _id: { facultyId: '$facultyId', departmentGroup: '$departmentGroup' },
+          totalPoints: { $sum: '$points' },
+          facultyName: { $first: '$facultyName' },
+          department: { $first: '$department' },
+        },
+      },
+      { $sort: { '_id.departmentGroup': 1, totalPoints: -1 } },
+      {
+        $project: {
+          _id: 0,
+          facultyId: '$_id.facultyId',
+          departmentGroup: '$_id.departmentGroup',
+          totalPoints: 1,
+          facultyName: 1,
+          department: 1,
+        },
+      },
+    ]);
+
+    const grouped = {};
+    for (const row of leaderboard) {
+      if (!grouped[row.departmentGroup]) grouped[row.departmentGroup] = [];
+      grouped[row.departmentGroup].push(row);
+    }
+    res.json(grouped);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
+
+

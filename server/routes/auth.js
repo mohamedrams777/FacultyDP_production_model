@@ -11,11 +11,22 @@ const {
   handleLoginValidation,
 } = require("../validators/signupDto");
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resendApiKey = process.env.RESEND_API_KEY;
+let resend;
+if (resendApiKey) {
+  resend = new Resend(resendApiKey);
+} else {
+  console.warn("⚠️  RESEND_API_KEY not found in .env. Password reset emails will not work.");
+}
+
 
 /* ---------------- SEND RESET EMAIL ---------------- */
 
 const sendPasswordResetEmail = async (toEmail, resetUrl, userName) => {
+  if (!resend) {
+    console.error("✗ Cannot send password reset email: RESEND_API_KEY is not configured.");
+    throw new Error("Email service not configured. Please contact admin.");
+  }
   try {
     await resend.emails.send({
       from: "Faculty Platform <onboarding@resend.dev>",
@@ -208,6 +219,12 @@ router.post("/forgot-password", async (req, res) => {
       "https://faculty-dp-frontend.onrender.com";
 
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
+
+    if (!resend) {
+      return res.status(500).json({
+        error: "Email service not configured on the server. Please contact admin.",
+      });
+    }
 
     await sendPasswordResetEmail(user.email, resetUrl, user.name);
 
