@@ -1,6 +1,10 @@
 // API Base URL
+<<<<<<< HEAD
 const API_BASE_URL =
   (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
+=======
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://facultydp-production-model.onrender.com';
+>>>>>>> 50b9ed3ea61b924818416a747ebe23cd512fe167
 
 // Helper function to get auth headers
 const getAuthHeaders = (includeContentType: boolean = true): HeadersInit => {

@@ -12,14 +12,19 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
+    "cors": "^2.8.6",
     "dotenv": "^16.6.1",
     "express": "^5.2.1",
     "express-validator": "^7.3.1",
     "mongoose": "^9.1.4",
     "multer": "^1.4.5-lts.1",
+<<<<<<< HEAD
     "nodemailer": "^8.0.3",
     "nodemon": "^3.1.11",
     "resend": "^6.9.3"
+=======
+    "nodemailer": "^8.0.1",
+    "nodemon": "^3.1.11"
+>>>>>>> 50b9ed3ea61b924818416a747ebe23cd512fe167
   }
 }
